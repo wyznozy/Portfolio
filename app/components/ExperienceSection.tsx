@@ -65,14 +65,14 @@ export function ExperienceSection() {
   const [lineComplete, setLineComplete] = useState(false);
 
   return (
-    <div id="ExperienceSection" className="flex flex-col min-h-screen items-center dark:bg-black py-8 px-6 md:px-16 lg:pl-60 xl:pl-88">
+    <div id="ExperienceSection" className="flex flex-col items-center dark:bg-black py-8 px-6 md:px-16 lg:pl-60 xl:pl-88">
       <div className="w-full max-w-4xl">
         <motion.header
           initial={{ opacity: 0, y: 40 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 1, ease: "easeOut" }}
-          className="mb-20"
+          className="mb-12"
         >
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-6">Experience</h1>
           <p className="text-zinc-400 text-lg max-w-2xl leading-relaxed">
@@ -91,7 +91,7 @@ export function ExperienceSection() {
             className="absolute left-[7px] top-2 bottom-0 w-[2px] bg-blue-500 origin-bottom"
           />
 
-          <div className="space-y-24 pl-12">
+          <div className="space-y-16 pl-12">
             {experiences.map((exp, i) => (
               <TimelineItem key={i} {...exp} index={experiences.length - 1 - i} breathing={exp.breathing && lineComplete} />
             ))}

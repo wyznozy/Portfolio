@@ -5,9 +5,7 @@ import { useState } from "react";
 
 export const navItems = [
   { label: "ABOUT ME", key: "AboutMeSection" },
-  { label: "EXPERIENCE", key: "ExperienceSection" },
-  { label: "SANDBOX", key: "SandboxSection" },
-];
+  { label: "EXPERIENCE", key: "ExperienceSection" },];
 
 export function NavMenu() {
   const [hovered, setHovered] = useState<string | null>(null);
