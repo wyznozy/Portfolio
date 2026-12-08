@@ -3,17 +3,15 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
 
-const navItems = [
+export const navItems = [
   { label: "ABOUT ME", key: "AboutMeSection" },
-  { label: "EXPERIENCE", key: "ExperienceSection" },
-  { label: "SANDBOX", key: "SandboxSection" },
-];
+  { label: "EXPERIENCE", key: "ExperienceSection" },];
 
 export function NavMenu() {
   const [hovered, setHovered] = useState<string | null>(null);
 
   return (
-    <div className="hidden sm:flex flex-col gap-2 w-full" onMouseLeave={() => setHovered(null)}>
+    <div className="hidden lg:flex flex-col gap-2 w-full" onMouseLeave={() => setHovered(null)}>
       {navItems.map((item) => (
         <motion.div
           key={item.label}
@@ -25,7 +23,7 @@ export function NavMenu() {
         >
           <div className="overflow-hidden">
             <motion.span
-              className="block text-4xl font-bold text-black dark:text-white tracking-tight"
+              className="block text-2xl xl:text-4xl font-bold text-black dark:text-white tracking-tight"
               initial={{ y: 0 }}
               whileHover={{ y: -4 }}
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
