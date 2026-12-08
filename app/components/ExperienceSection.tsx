@@ -38,7 +38,7 @@ const TimelineItem = ({ title, company, date, description, bullets, tags, active
       <motion.div
         whileHover={{ y: -4, borderColor: "rgba(59,130,246,0.4)", backgroundColor: "#1a1a1a" }}
         transition={{ duration: 0.3 }}
-        className="md:w-2/3 bg-[#131313] border border-white/5 rounded-xl p-8"
+        className="md:w-2/3 bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8"
       >
         <p className="text-zinc-300 leading-relaxed mb-6">{description}</p>
         <ul className="space-y-4 mb-8">
@@ -65,7 +65,7 @@ export function ExperienceSection() {
   const [lineComplete, setLineComplete] = useState(false);
 
   return (
-    <div id="ExperienceSection" className="flex flex-col min-h-screen items-center dark:bg-black py-8 px-16">
+    <div id="ExperienceSection" className="flex flex-col min-h-screen items-center dark:bg-black py-8 px-6 md:px-16 lg:pl-60 xl:pl-88">
       <div className="w-full max-w-4xl">
         <motion.header
           initial={{ opacity: 0, y: 40 }}
@@ -74,7 +74,7 @@ export function ExperienceSection() {
           transition={{ duration: 1, ease: "easeOut" }}
           className="mb-20"
         >
-          <h1 className="text-5xl font-bold tracking-tight mb-6">Experience</h1>
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-6">Experience</h1>
           <p className="text-zinc-400 text-lg max-w-2xl leading-relaxed">
             A look at what I&apos;ve worked on and accomplished.
           </p>

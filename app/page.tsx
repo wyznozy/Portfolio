@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { NavMenu } from "./components/NavMenu";
+import { MobileNav } from "./components/MobileNav";
 import { ProfileCircle } from "./components/ProfileCircle";
 import { SocialsSection } from "./components/SocialsSection";
 import { ExperienceSection } from "./components/ExperienceSection";
@@ -9,12 +10,14 @@ import { ExperienceSection } from "./components/ExperienceSection";
 export default function Home() {
   return (
     <>
-      <div className="fixed left-25 top-0 h-screen flex items-center pl-8 z-50">
+      <MobileNav />
+
+      <div className="fixed left-0 top-0 h-screen flex items-center pl-8 xl:pl-12 z-50">
         <NavMenu />
       </div>
 
       <div className="flex flex-col items-center bg-zinc-50 font-sans dark:bg-black">
-        <main id="AboutMeSection" className="flex w-full min-h-screen mx-auto flex-col items-center gap-8 py-32 px-16 bg-white dark:bg-black">
+        <main id="AboutMeSection" className="flex w-full min-h-screen mx-auto flex-col items-center gap-8 py-16 md:py-32 px-6 md:px-16 lg:pl-60 xl:pl-88 bg-white dark:bg-black">
           <ProfileCircle />
 
           <motion.p
@@ -51,7 +54,7 @@ export default function Home() {
 
       <ExperienceSection />
 
-      <div id="SandboxSection" className="flex flex-col min-h-screen items-center justify-end bg-zinc-50 font-sans dark:bg-green-900">
+      <div id="SandboxSection" className="flex flex-col min-h-screen items-center justify-end px-6 lg:pl-60 xl:pl-88 bg-zinc-50 font-sans dark:bg-green-900">
 
           <SocialsSection />
 
