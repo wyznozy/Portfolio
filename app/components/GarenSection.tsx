@@ -401,7 +401,7 @@ export function GarenSection() {
           </div>
 
           <p className="text-xs text-zinc-600 leading-relaxed">
-            Damage is E only, before runes. Item passives that don&apos;t add raw stats (Shojin, Titanic, Giant Slayer) aren&apos;t counted. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
+            Damage is E only, before runes. Item passives that don&apos;t add raw stats (Shojin&apos;s damage stacks, Titanic, Giant Slayer, Bloodmail&apos;s low-health bonus) aren&apos;t counted, nor is Garen&apos;s W armor and magic resist. Levels 19–20 need the top lane role quest; their stats continue the normal level growth. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
             may change before release; ranks 2–4 are interpolated. Spins: 7 plus one per 25% bonus attack speed. Crit is
             averaged. Target armor and the default buy levels are estimates. Stats from the League of Legends Wiki.
           </p>

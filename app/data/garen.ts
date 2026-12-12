@@ -49,7 +49,7 @@ export const ITEMS: Record<ItemId, Item> = {
   cleaver: item({ id: "cleaver", name: "Black Cleaver", short: "Cleaver", cost: 3000, ad: 45, hp: 400, haste: 20, shred: 0.3 }),
   bloodmail: item({ id: "bloodmail", name: "Overlord's Bloodmail", short: "Bloodmail", cost: 3300, ad: 40, hp: 550 }),
   titanic: item({ id: "titanic", name: "Titanic Hydra", short: "Titanic", cost: 3300, ad: 40, hp: 600, group: "hydra" }),
-  shojin: item({ id: "shojin", name: "Spear of Shojin", short: "Shojin", cost: 3100, ad: 45, hp: 450 }),
+  shojin: item({ id: "shojin", name: "Spear of Shojin", short: "Shojin", cost: 3100, ad: 45, hp: 450, haste: 25 }), // haste from Dragonforce (basic abilities)
   sundered: item({ id: "sundered", name: "Sundered Sky", short: "Sundered", cost: 3100, ad: 40, hp: 400, haste: 10 }),
   hexplate: item({ id: "hexplate", name: "Experimental Hexplate", short: "Hexplate", cost: 3000, ad: 40, as: 20, hp: 450 }),
   trinity: item({ id: "trinity", name: "Trinity Force", short: "Trinity", cost: 3333, ad: 36, as: 30, hp: 333, haste: 15 }),
