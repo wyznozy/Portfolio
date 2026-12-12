@@ -40,21 +40,6 @@ export default function Home() {
           </motion.p>
 
 
-
-
-          <motion.p
-            className="max-w-xl text-lg leading-8 text-zinc-600 dark:text-zinc-400 mt-16"
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 3, delay: 1.5 }}
-          >
-            
-          Look forward to meeting you :)
-
-          </motion.p>
-
-
         </main>
       </div>
 
