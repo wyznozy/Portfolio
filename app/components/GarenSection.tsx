@@ -9,7 +9,6 @@ import {
   TARGETS,
   calcE,
   eRank,
-  timelineItems,
   type CalcResult,
   type ItemId,
 } from "../data/garen";
@@ -17,7 +16,10 @@ import { GarenChart } from "./GarenChart";
 
 type Slot = ItemId | "";
 type Ratios = "current" | "new";
-type Build = { slots: Slot[]; ratios: Ratios };
+type Build = { slots: Slot[]; buyAt: number[]; ratios: Ratios };
+
+// Default level each slot is finished at (estimated average timeline).
+const DEFAULT_BUY_AT = [9, 12, 12, 15, 17, 19];
 
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
 const BUILD_STYLE = [
@@ -27,6 +29,7 @@ const BUILD_STYLE = [
 
 const fromPreset = (name: string, ratios: Ratios): Build => ({
   slots: [...(PRESETS.find((p) => p.name === name)?.items ?? [])],
+  buyAt: [...DEFAULT_BUY_AT],
   ratios,
 });
 
@@ -80,12 +83,27 @@ const Label = ({ children }: { children: React.ReactNode }) => (
   <span className="text-xs font-bold tracking-widest uppercase text-zinc-500 block mb-3">{children}</span>
 );
 
-function BuildEditor({ index, build, onChange }: { index: number; build: Build; onChange: (b: Build) => void }) {
+function BuildEditor({
+  index,
+  build,
+  timeline,
+  onChange,
+}: {
+  index: number;
+  build: Build;
+  timeline: boolean;
+  onChange: (b: Build) => void;
+}) {
   const style = BUILD_STYLE[index];
   const setSlot = (i: number, v: Slot) => {
     const slots = [...build.slots];
     slots[i] = v;
     onChange({ ...build, slots });
+  };
+  const setBuyAt = (i: number, lv: number) => {
+    const buyAt = [...build.buyAt];
+    buyAt[i] = lv;
+    onChange({ ...build, buyAt });
   };
   const hasBoots = (except: number) => build.slots.some((s, i) => i !== except && s && ITEMS[s].boots);
 
@@ -116,6 +134,13 @@ function BuildEditor({ index, build, onChange }: { index: number; build: Build; 
         ))}
       </div>
 
+      {timeline && (
+        <div className="flex items-center gap-3 mb-2 text-[11px] font-bold tracking-widest uppercase text-zinc-600">
+          <span className="w-5" />
+          <span className="flex-1">Item</span>
+          <span className="w-[4.5rem] text-center">Level</span>
+        </div>
+      )}
       <ol className="space-y-2">
         {build.slots.map((slot, i) => (
           <li key={i} className="flex items-center gap-3">
@@ -137,6 +162,21 @@ function BuildEditor({ index, build, onChange }: { index: number; build: Build; 
                 </option>
               ))}
             </select>
+            {timeline && (
+              <select
+                aria-label={`${style.label} item ${i + 1} bought at level`}
+                value={build.buyAt[i]}
+                onChange={(e) => setBuyAt(i, Number(e.target.value))}
+                disabled={!slot}
+                className="w-[4.5rem] bg-black border border-white/10 hover:border-blue-500/30 focus:border-blue-500/60 focus:outline-none rounded-md px-2 py-2 text-sm text-zinc-200 tabular-nums transition-colors disabled:opacity-40"
+              >
+                {LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>
+                    Lv {lv}
+                  </option>
+                ))}
+              </select>
+            )}
           </li>
         ))}
       </ol>
@@ -157,11 +197,10 @@ export function GarenSection() {
   const results = useMemo(
     () =>
       builds.map((b) => {
-        const owned = b.slots.filter((s): s is ItemId => !!s);
         return LEVELS.map((lv) =>
           calcE({
             level: lv,
-            items: timeline ? owned.slice(0, timelineItems(lv)) : owned,
+            items: b.slots.filter((s, i): s is ItemId => !!s && (!timeline || b.buyAt[i] <= lv)),
             ratios: b.ratios,
             armor: armorAt(lv),
             closest,
@@ -174,7 +213,7 @@ export function GarenSection() {
 
   const now = results.map((r) => r[level - 1]);
   const diff = now[1].damage > 0 ? (now[0].damage / now[1].damage - 1) * 100 : 0;
-  const itemsNow = timeline ? timelineItems(level) : 6;
+  const ownedAt = (b: Build) => b.slots.filter((s, i) => s && (!timeline || b.buyAt[i] <= level)).length;
 
   return (
     <div id="GarenSection" className="flex flex-col items-center dark:bg-black py-24 px-6 md:px-16 lg:pl-60 xl:pl-88">
@@ -247,7 +286,8 @@ export function GarenSection() {
               />
             </div>
             <p className="text-xs text-zinc-500 mt-2">
-              E rank {eRank(level)} · {itemsNow} of 6 items · target armor {fmt(armorAt(level))}
+              E rank {eRank(level)} · items owned: A {ownedAt(builds[0])}, B {ownedAt(builds[1])} · target armor{" "}
+              {fmt(armorAt(level))}
             </p>
           </div>
 
@@ -264,7 +304,7 @@ export function GarenSection() {
             </div>
             <div className="space-y-3">
               <Label>Options</Label>
-              <Toggle checked={timeline} onChange={setTimeline} label="Buy items over time" />
+              <Toggle checked={timeline} onChange={setTimeline} label="Buy items at set levels" />
               <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
               <Toggle checked={overdrive} onChange={setOverdrive} label="Hexplate after ult (+50% AS)" />
             </div>
@@ -272,7 +312,7 @@ export function GarenSection() {
 
           <div className="grid md:grid-cols-2 gap-6">
             {builds.map((b, i) => (
-              <BuildEditor key={i} index={i} build={b} onChange={(nb) => setBuilds((bs) => bs.map((x, j) => (j === i ? nb : x)))} />
+              <BuildEditor key={i} index={i} build={b} timeline={timeline} onChange={(nb) => setBuilds((bs) => bs.map((x, j) => (j === i ? nb : x)))} />
             ))}
           </div>
 
@@ -303,7 +343,7 @@ export function GarenSection() {
           <p className="text-xs text-zinc-600 leading-relaxed">
             E damage only, before runes. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
             may change before release; ranks 2–4 are interpolated. Spins: 7 plus one per 25% bonus attack speed. Crit is
-            averaged. Target armor and the item timeline are estimates. Stats from the League of Legends Wiki.
+            averaged. Target armor and the default buy levels are estimates. Stats from the League of Legends Wiki.
           </p>
         </motion.div>
       </div>

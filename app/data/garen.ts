@@ -67,10 +67,6 @@ const E_AD_CURRENT = [0.4, 0.43, 0.46, 0.49, 0.52];
 const E_AD_NEW = [0.38, 0.4, 0.42, 0.44, 0.46]; // ranks 2-4 interpolated from the 38-46% leak
 const E_HP_NEW = 0.025;
 
-// Estimated items completed by level (boots counted as an item).
-export const timelineItems = (level: number) =>
-  level >= 19 ? 6 : level >= 17 ? 5 : level >= 15 ? 4 : level >= 12 ? 3 : level >= 9 ? 1 : 0;
-
 export type CalcOptions = {
   level: number;
   items: ItemId[];
