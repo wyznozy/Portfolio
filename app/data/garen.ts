@@ -1,10 +1,12 @@
 // Garen E (Judgment) damage model used by the Garen Lab section.
-// Base stats and current E values: LoL Wiki. New ratios: PBE leak (Dec 2026),
+// Base stats (HP 690 +98, armor 38 +4.2, MR 32 +1.55, AD 69 +4.5) and current E values: LoL Wiki. New ratios: PBE leak (Dec 2026),
 // which may change before release. Item stats: LoL Wiki item pages.
 
 export type ItemId =
-  | "zerks" | "stride" | "pd" | "reminder" | "ie" | "youmuu"
-  | "sterak" | "cleaver" | "bloodmail" | "dmp" | "hexplate" | "trinity" | "heartsteel";
+  | "zerks" | "steelcaps" | "mercs"
+  | "stride" | "pd" | "reminder" | "lord" | "serylda" | "ie" | "youmuu" | "edge" | "profane" | "eclipse"
+  | "sterak" | "cleaver" | "bloodmail" | "titanic" | "shojin" | "sundered" | "hexplate" | "trinity"
+  | "dmp" | "thornmail" | "nature" | "heartsteel";
 
 export type Item = {
   id: ItemId;
@@ -18,23 +20,43 @@ export type Item = {
   armorPen: number; // 0-1
   lethality: number;
   shred: number; // max armor reduction, 0-1
+  armor?: number;
+  mr?: number;
+  haste?: number;
   boots?: boolean;
+  group?: string; // items sharing a group can't be built together (e.g. Last Whisper items)
 };
 
+const item = (it: Partial<Item> & Pick<Item, "id" | "name" | "short" | "cost">): Item => ({
+  ad: 0, as: 0, hp: 0, crit: 0, armorPen: 0, lethality: 0, shred: 0, armor: 0, mr: 0, haste: 0, ...it,
+});
+
 export const ITEMS: Record<ItemId, Item> = {
-  zerks: { id: "zerks", name: "Berserker's Greaves", short: "Zerks", cost: 1100, ad: 0, as: 30, hp: 0, crit: 0, armorPen: 0, lethality: 0, shred: 0, boots: true },
-  stride: { id: "stride", name: "Stridebreaker", short: "Stride", cost: 3300, ad: 40, as: 25, hp: 450, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  pd: { id: "pd", name: "Phantom Dancer", short: "PD", cost: 2650, ad: 0, as: 65, hp: 0, crit: 0.25, armorPen: 0, lethality: 0, shred: 0 },
-  reminder: { id: "reminder", name: "Mortal Reminder", short: "Reminder", cost: 3000, ad: 35, as: 0, hp: 0, crit: 0.25, armorPen: 0.3, lethality: 0, shred: 0 },
-  ie: { id: "ie", name: "Infinity Edge", short: "IE", cost: 3500, ad: 75, as: 0, hp: 0, crit: 0.25, armorPen: 0, lethality: 0, shred: 0 },
-  youmuu: { id: "youmuu", name: "Youmuu's Ghostblade", short: "Youmuu's", cost: 2800, ad: 55, as: 0, hp: 0, crit: 0, armorPen: 0, lethality: 18, shred: 0 },
-  sterak: { id: "sterak", name: "Sterak's Gage", short: "Sterak's", cost: 3200, ad: 0, as: 0, hp: 400, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  cleaver: { id: "cleaver", name: "Black Cleaver", short: "Cleaver", cost: 3000, ad: 45, as: 0, hp: 400, crit: 0, armorPen: 0, lethality: 0, shred: 0.3 },
-  bloodmail: { id: "bloodmail", name: "Overlord's Bloodmail", short: "Bloodmail", cost: 3300, ad: 40, as: 0, hp: 550, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  dmp: { id: "dmp", name: "Dead Man's Plate", short: "DMP", cost: 2900, ad: 0, as: 0, hp: 350, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  hexplate: { id: "hexplate", name: "Experimental Hexplate", short: "Hexplate", cost: 3000, ad: 40, as: 20, hp: 450, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  trinity: { id: "trinity", name: "Trinity Force", short: "Trinity", cost: 3333, ad: 36, as: 30, hp: 333, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
-  heartsteel: { id: "heartsteel", name: "Heartsteel", short: "Heartsteel", cost: 3000, ad: 0, as: 0, hp: 900, crit: 0, armorPen: 0, lethality: 0, shred: 0 },
+  zerks: item({ id: "zerks", name: "Berserker's Greaves", short: "Zerks", cost: 1100, as: 30, boots: true }),
+  steelcaps: item({ id: "steelcaps", name: "Plated Steelcaps", short: "Steelcaps", cost: 1200, armor: 25, boots: true }),
+  mercs: item({ id: "mercs", name: "Mercury's Treads", short: "Mercs", cost: 1250, mr: 20, boots: true }),
+  stride: item({ id: "stride", name: "Stridebreaker", short: "Stride", cost: 3300, ad: 40, as: 25, hp: 450 }),
+  pd: item({ id: "pd", name: "Phantom Dancer", short: "PD", cost: 2650, as: 65, crit: 0.25 }),
+  reminder: item({ id: "reminder", name: "Mortal Reminder", short: "Reminder", cost: 3000, ad: 35, crit: 0.25, armorPen: 0.3, group: "whisper" }),
+  lord: item({ id: "lord", name: "Lord Dominik's Regards", short: "LDR", cost: 3300, ad: 35, crit: 0.25, armorPen: 0.35, group: "whisper" }),
+  serylda: item({ id: "serylda", name: "Serylda's Grudge", short: "Serylda's", cost: 3000, ad: 45, armorPen: 0.35, haste: 15, group: "whisper" }),
+  ie: item({ id: "ie", name: "Infinity Edge", short: "IE", cost: 3500, ad: 75, crit: 0.25 }),
+  youmuu: item({ id: "youmuu", name: "Youmuu's Ghostblade", short: "Youmuu's", cost: 2800, ad: 55, lethality: 18 }),
+  edge: item({ id: "edge", name: "Edge of Night", short: "Edge", cost: 3000, ad: 50, lethality: 15, hp: 250 }),
+  profane: item({ id: "profane", name: "Profane Hydra", short: "Profane", cost: 2850, ad: 55, lethality: 18, haste: 10, group: "hydra" }),
+  eclipse: item({ id: "eclipse", name: "Eclipse", short: "Eclipse", cost: 2900, ad: 60, haste: 15 }),
+  sterak: item({ id: "sterak", name: "Sterak's Gage", short: "Sterak's", cost: 3200, hp: 400 }),
+  cleaver: item({ id: "cleaver", name: "Black Cleaver", short: "Cleaver", cost: 3000, ad: 45, hp: 400, haste: 20, shred: 0.3 }),
+  bloodmail: item({ id: "bloodmail", name: "Overlord's Bloodmail", short: "Bloodmail", cost: 3300, ad: 40, hp: 550 }),
+  titanic: item({ id: "titanic", name: "Titanic Hydra", short: "Titanic", cost: 3300, ad: 40, hp: 600, group: "hydra" }),
+  shojin: item({ id: "shojin", name: "Spear of Shojin", short: "Shojin", cost: 3100, ad: 45, hp: 450 }),
+  sundered: item({ id: "sundered", name: "Sundered Sky", short: "Sundered", cost: 3100, ad: 40, hp: 400, haste: 10 }),
+  hexplate: item({ id: "hexplate", name: "Experimental Hexplate", short: "Hexplate", cost: 3000, ad: 40, as: 20, hp: 450 }),
+  trinity: item({ id: "trinity", name: "Trinity Force", short: "Trinity", cost: 3333, ad: 36, as: 30, hp: 333, haste: 15 }),
+  dmp: item({ id: "dmp", name: "Dead Man's Plate", short: "DMP", cost: 2900, hp: 350, armor: 55 }),
+  thornmail: item({ id: "thornmail", name: "Thornmail", short: "Thornmail", cost: 2450, hp: 150, armor: 75 }),
+  nature: item({ id: "nature", name: "Force of Nature", short: "FoN", cost: 2800, hp: 400, mr: 55 }),
+  heartsteel: item({ id: "heartsteel", name: "Heartsteel", short: "Heartsteel", cost: 3000, hp: 900 }),
 };
 
 export const ITEM_LIST = Object.values(ITEMS);
@@ -46,6 +68,9 @@ export const PRESETS: Preset[] = [
   { name: "HP + spins", items: ["stride", "zerks", "pd", "bloodmail", "cleaver", "hexplate"] },
   { name: "Sterak's bruiser", items: ["stride", "zerks", "pd", "sterak", "cleaver", "bloodmail"] },
   { name: "Full HP", items: ["stride", "zerks", "sterak", "cleaver", "bloodmail", "dmp"] },
+  { name: "Youmuu's", items: ["stride", "zerks", "pd", "youmuu", "cleaver", "sterak"] },
+  { name: "Lethality", items: ["stride", "zerks", "youmuu", "profane", "edge", "serylda"] },
+  { name: "Tanky", items: ["stride", "steelcaps", "sterak", "titanic", "thornmail", "nature"] },
 ];
 
 export type Target = { id: string; label: string; armor: (level: number) => number };
@@ -81,7 +106,12 @@ export type CalcResult = {
   spins: number;
   perSpin: number;
   totalAD: number;
+  totalHP: number;
   bonusHP: number;
+  armor: number;
+  mr: number;
+  haste: number;
+  effectiveHP: number; // vs physical damage
   bonusAS: number;
   crit: number;
   cost: number;
@@ -91,15 +121,15 @@ export function calcE({ level, items, ratios, armor, closest, overdrive }: CalcO
   const g = growth(level);
   const baseAD = 69 + 4.5 * g;
   const list = items.map((id) => ITEMS[id]);
-  const sum = (k: "ad" | "as" | "hp" | "crit" | "armorPen" | "lethality" | "cost") =>
-    list.reduce((t, it) => t + it[k], 0);
+  const sum = (k: "ad" | "as" | "hp" | "crit" | "armorPen" | "lethality" | "cost" | "armor" | "mr" | "haste") =>
+    list.reduce((t, it) => t + (it[k] ?? 0), 0);
 
   let bonusAD = sum("ad");
   const bonusHP = sum("hp");
   let bonusAS = 3.65 * g + sum("as");
   if (overdrive && items.includes("hexplate")) bonusAS += 50;
   const crit = Math.min(1, sum("crit"));
-  const pen = Math.min(1, sum("armorPen"));
+  const pen = Math.max(0, ...list.map((it) => it.armorPen)); // Last Whisper items don't stack
   const lethality = sum("lethality");
   const shred = Math.max(0, ...list.map((it) => it.shred));
 
@@ -124,5 +154,14 @@ export function calcE({ level, items, ratios, armor, closest, overdrive }: CalcO
     damage += (perSpin * 100) / (100 + a);
   }
 
-  return { damage, spins, perSpin, totalAD, bonusHP, bonusAS, crit, cost: sum("cost") };
+  const totalHP = 690 + 98 * g + bonusHP;
+  const myArmor = 38 + 4.2 * g + sum("armor");
+  const myMR = 32 + 1.55 * g + sum("mr");
+
+  return {
+    damage, spins, perSpin, totalAD, totalHP, bonusHP, bonusAS, crit,
+    armor: myArmor, mr: myMR, haste: sum("haste"),
+    effectiveHP: totalHP * (1 + myArmor / 100),
+    cost: sum("cost"),
+  };
 }

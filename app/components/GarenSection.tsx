@@ -39,10 +39,26 @@ const STAT_ROWS: [string, (r: CalcResult) => string][] = [
   ["Spins", (r) => String(r.spins)],
   ["Damage per spin", (r) => fmt(r.perSpin)],
   ["Total AD", (r) => fmt(r.totalAD)],
+  ["Health", (r) => fmt(r.totalHP)],
   ["Bonus health", (r) => fmt(r.bonusHP)],
+  ["Armor", (r) => fmt(r.armor)],
+  ["Magic resist", (r) => fmt(r.mr)],
+  ["Effective health (physical)", (r) => fmt(r.effectiveHP)],
   ["Bonus attack speed", (r) => `${fmt(r.bonusAS)}%`],
   ["Crit chance", (r) => `${fmt(r.crit * 100)}%`],
+  ["Ability haste", (r) => fmt(r.haste)],
   ["Gold", (r) => fmt(r.cost)],
+];
+
+// Stats you can plot on the second chart.
+const METRICS: { id: string; label: string; get: (r: CalcResult) => number; unit?: string }[] = [
+  { id: "hp", label: "Health", get: (r) => r.totalHP },
+  { id: "armor", label: "Armor", get: (r) => r.armor },
+  { id: "mr", label: "Magic resist", get: (r) => r.mr },
+  { id: "ehp", label: "Effective health", get: (r) => r.effectiveHP },
+  { id: "ad", label: "Total AD", get: (r) => r.totalAD },
+  { id: "as", label: "Bonus attack speed", get: (r) => r.bonusAS, unit: "%" },
+  { id: "spins", label: "Spins", get: (r) => r.spins },
 ];
 
 function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -156,7 +172,11 @@ function BuildEditor({
                 <option
                   key={it.id}
                   value={it.id}
-                  disabled={(it.id !== slot && build.slots.includes(it.id)) || (!!it.boots && hasBoots(i))}
+                  disabled={
+                    (it.id !== slot && build.slots.includes(it.id)) ||
+                    (!!it.boots && hasBoots(i)) ||
+                    (!!it.group && build.slots.some((s, j) => j !== i && s && ITEMS[s].group === it.group))
+                  }
                 >
                   {it.name}
                 </option>
@@ -191,6 +211,7 @@ export function GarenSection() {
   const [timeline, setTimeline] = useState(true);
   const [closest, setClosest] = useState(true);
   const [overdrive, setOverdrive] = useState(false);
+  const [metric, setMetric] = useState("hp");
 
   const armorAt = TARGETS.find((t) => t.id === target)!.armor;
 
@@ -213,6 +234,8 @@ export function GarenSection() {
 
   const now = results.map((r) => r[level - 1]);
   const diff = now[1].damage > 0 ? (now[0].damage / now[1].damage - 1) * 100 : 0;
+  const m = METRICS.find((x) => x.id === metric)!;
+  const unit = m.unit ?? "";
   const ownedAt = (b: Build) => b.slots.filter((s, i) => s && (!timeline || b.buyAt[i] <= level)).length;
 
   return (
@@ -291,6 +314,43 @@ export function GarenSection() {
             </p>
           </div>
 
+          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8">
+            <Label>{m.label} · level {level}</Label>
+            <div className="flex items-baseline gap-6 mb-5">
+              {now.map((r, i) => (
+                <div key={i}>
+                  <span className={`text-2xl sm:text-3xl font-bold tabular-nums ${BUILD_STYLE[i].text}`}>
+                    {fmt(m.get(r))}
+                    {unit}
+                  </span>
+                  <span className="block text-xs text-zinc-500 mt-1">{BUILD_STYLE[i].label}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2 mb-5">
+              {METRICS.map((x) => (
+                <Pill key={x.id} active={metric === x.id} onClick={() => setMetric(x.id)}>
+                  {x.label}
+                </Pill>
+              ))}
+            </div>
+            <GarenChart
+              level={level}
+              onLevel={setLevel}
+              label={`${m.label} by level`}
+              format={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : `${v}${unit}`)}
+              series={results.map((r, i) => ({
+                label: BUILD_STYLE[i].label,
+                values: r.map(m.get),
+                color: BUILD_STYLE[i].color,
+                dashed: BUILD_STYLE[i].dashed,
+              }))}
+            />
+            <p className="text-xs text-zinc-500 mt-2">
+              Garen&apos;s base stats plus item stats. Effective health is health × (1 + armor ÷ 100).
+            </p>
+          </div>
+
           <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8 grid sm:grid-cols-2 gap-6">
             <div>
               <Label>Target</Label>
@@ -341,7 +401,7 @@ export function GarenSection() {
           </div>
 
           <p className="text-xs text-zinc-600 leading-relaxed">
-            E damage only, before runes. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
+            Damage is E only, before runes. Item passives that don&apos;t add raw stats (Shojin, Titanic, Giant Slayer) aren&apos;t counted. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
             may change before release; ranks 2–4 are interpolated. Spins: 7 plus one per 25% bonus attack speed. Crit is
             averaged. Target armor and the default buy levels are estimates. Stats from the League of Legends Wiki.
           </p>

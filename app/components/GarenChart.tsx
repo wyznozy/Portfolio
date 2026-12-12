@@ -10,10 +10,14 @@ export function GarenChart({
   series,
   level,
   onLevel,
+  format = (v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v)),
+  label = "E damage by level",
 }: {
   series: Series[];
   level: number;
   onLevel: (level: number) => void;
+  format?: (v: number) => string;
+  label?: string;
 }) {
   // Draw at the container's real pixel width so axis text keeps its size on phones.
   const wrap = useRef<HTMLDivElement>(null);
@@ -27,12 +31,14 @@ export function GarenChart({
   }, []);
   const H = Math.round(Math.min(280, Math.max(200, W * 0.42)));
   const levels = series[0]?.values.length ?? 0;
-  const max = Math.max(100, ...series.flatMap((s) => s.values));
-  const step = max > 3000 ? 1000 : max > 1200 ? 500 : 250;
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const raw = max / 5;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag;
   const top = Math.ceil(max / step) * step;
   const x = (i: number) => PAD.l + (i / Math.max(1, levels - 1)) * (W - PAD.l - PAD.r);
   const y = (v: number) => H - PAD.b - (v / top) * (H - PAD.t - PAD.b);
-  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
 
   const pick = (clientX: number, el: SVGSVGElement) => {
     const r = el.getBoundingClientRect();
@@ -47,7 +53,7 @@ export function GarenChart({
       viewBox={`0 0 ${W} ${H}`}
       className="w-full h-auto touch-none select-none cursor-crosshair"
       role="img"
-      aria-label={`E damage by level. ${series.map((s) => `${s.label}: ${Math.round(s.values[level - 1])} at level ${level}`).join(". ")}`}
+      aria-label={`${label}. ${series.map((s) => `${s.label}: ${format(Math.round(s.values[level - 1]))} at level ${level}`).join(". ")}`}
       onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
       onPointerMove={(e) => e.buttons === 1 && pick(e.clientX, e.currentTarget)}
     >
@@ -55,7 +61,7 @@ export function GarenChart({
         <g key={t}>
           <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" />
           <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" className="fill-zinc-500 text-[11px]">
-            {t >= 1000 ? `${t / 1000}k` : t}
+            {format(t)}
           </text>
         </g>
       ))}
