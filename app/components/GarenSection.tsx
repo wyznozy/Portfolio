@@ -1,0 +1,312 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import {
+  ITEMS,
+  ITEM_LIST,
+  PRESETS,
+  TARGETS,
+  calcE,
+  eRank,
+  timelineItems,
+  type CalcResult,
+  type ItemId,
+} from "../data/garen";
+import { GarenChart } from "./GarenChart";
+
+type Slot = ItemId | "";
+type Ratios = "current" | "new";
+type Build = { slots: Slot[]; ratios: Ratios };
+
+const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
+const BUILD_STYLE = [
+  { label: "Build A", color: "#3b82f6", text: "text-blue-500", dashed: false },
+  { label: "Build B", color: "#d4d4d8", text: "text-zinc-300", dashed: true },
+];
+
+const fromPreset = (name: string, ratios: Ratios): Build => ({
+  slots: [...(PRESETS.find((p) => p.name === name)?.items ?? [])],
+  ratios,
+});
+
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+const STAT_ROWS: [string, (r: CalcResult) => string][] = [
+  ["Spins", (r) => String(r.spins)],
+  ["Damage per spin", (r) => fmt(r.perSpin)],
+  ["Total AD", (r) => fmt(r.totalAD)],
+  ["Bonus health", (r) => fmt(r.bonusHP)],
+  ["Bonus attack speed", (r) => `${fmt(r.bonusAS)}%`],
+  ["Crit chance", (r) => `${fmt(r.crit * 100)}%`],
+  ["Gold", (r) => fmt(r.cost)],
+];
+
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+        active
+          ? "bg-blue-500/10 text-blue-400 border-blue-500/40"
+          : "bg-white/5 text-zinc-400 border-white/5 hover:border-blue-500/30 hover:text-blue-400"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex items-center gap-3 text-sm text-zinc-400 cursor-pointer">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${checked ? "bg-blue-500" : "bg-zinc-700"}`}
+      >
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? "left-[18px]" : "left-0.5"}`} />
+      </button>
+      {label}
+    </label>
+  );
+}
+
+const Label = ({ children }: { children: React.ReactNode }) => (
+  <span className="text-xs font-bold tracking-widest uppercase text-zinc-500 block mb-3">{children}</span>
+);
+
+function BuildEditor({ index, build, onChange }: { index: number; build: Build; onChange: (b: Build) => void }) {
+  const style = BUILD_STYLE[index];
+  const setSlot = (i: number, v: Slot) => {
+    const slots = [...build.slots];
+    slots[i] = v;
+    onChange({ ...build, slots });
+  };
+  const hasBoots = (except: number) => build.slots.some((s, i) => i !== except && s && ITEMS[s].boots);
+
+  return (
+    <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <h3 className={`text-lg font-bold flex items-center gap-3 ${style.text}`}>
+          <svg width="28" height="8" aria-hidden="true">
+            <line x1="0" y1="4" x2="28" y2="4" stroke={style.color} strokeWidth="3" strokeDasharray={style.dashed ? "6 4" : undefined} />
+          </svg>
+          {style.label}
+        </h3>
+        <div className="flex gap-1" role="group" aria-label={`${style.label} E ratios`}>
+          <Pill active={build.ratios === "current"} onClick={() => onChange({ ...build, ratios: "current" })}>Current E</Pill>
+          <Pill active={build.ratios === "new"} onClick={() => onChange({ ...build, ratios: "new" })}>New E</Pill>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-5">
+        {PRESETS.map((p) => (
+          <Pill
+            key={p.name}
+            active={p.items.join() === build.slots.join()}
+            onClick={() => onChange({ ...build, slots: [...p.items] })}
+          >
+            {p.name}
+          </Pill>
+        ))}
+      </div>
+
+      <ol className="space-y-2">
+        {build.slots.map((slot, i) => (
+          <li key={i} className="flex items-center gap-3">
+            <span className="w-5 text-xs font-bold text-zinc-600 text-right">{i + 1}</span>
+            <select
+              aria-label={`${style.label} item ${i + 1}`}
+              value={slot}
+              onChange={(e) => setSlot(i, e.target.value as Slot)}
+              className="flex-1 min-w-0 bg-black border border-white/10 hover:border-blue-500/30 focus:border-blue-500/60 focus:outline-none rounded-md px-3 py-2 text-sm text-zinc-200 transition-colors"
+            >
+              <option value="">Empty</option>
+              {ITEM_LIST.map((it) => (
+                <option
+                  key={it.id}
+                  value={it.id}
+                  disabled={(it.id !== slot && build.slots.includes(it.id)) || (!!it.boots && hasBoots(i))}
+                >
+                  {it.name}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function GarenSection() {
+  const [builds, setBuilds] = useState<Build[]>([fromPreset("HP + spins", "new"), fromPreset("Meta crit", "current")]);
+  const [level, setLevel] = useState(18);
+  const [target, setTarget] = useState("bruiser");
+  const [timeline, setTimeline] = useState(true);
+  const [closest, setClosest] = useState(true);
+  const [overdrive, setOverdrive] = useState(false);
+
+  const armorAt = TARGETS.find((t) => t.id === target)!.armor;
+
+  const results = useMemo(
+    () =>
+      builds.map((b) => {
+        const owned = b.slots.filter((s): s is ItemId => !!s);
+        return LEVELS.map((lv) =>
+          calcE({
+            level: lv,
+            items: timeline ? owned.slice(0, timelineItems(lv)) : owned,
+            ratios: b.ratios,
+            armor: armorAt(lv),
+            closest,
+            overdrive,
+          }),
+        );
+      }),
+    [builds, timeline, closest, overdrive, armorAt],
+  );
+
+  const now = results.map((r) => r[level - 1]);
+  const diff = now[1].damage > 0 ? (now[0].damage / now[1].damage - 1) * 100 : 0;
+  const itemsNow = timeline ? timelineItems(level) : 6;
+
+  return (
+    <div id="GarenSection" className="flex flex-col items-center dark:bg-black py-24 px-6 md:px-16 lg:pl-60 xl:pl-88">
+      <div className="w-full max-w-4xl">
+        <motion.header
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 1, ease: "easeOut" }}
+          className="mb-12"
+        >
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-6">Garen Lab</h1>
+          <p className="text-zinc-400 text-lg max-w-2xl leading-relaxed">
+            Games got me into programming, so here&apos;s a small tool from that side of things. Riot is testing
+            Garen&apos;s E with a lower AD ratio and a new bonus health ratio. Pick two builds and compare a full spin.
+          </p>
+        </motion.header>
+
+        <motion.div
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className="space-y-6"
+        >
+          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+              <div>
+                <Label>Full E spin · level {level}</Label>
+                <div className="flex items-baseline gap-6">
+                  {now.map((r, i) => (
+                    <div key={i}>
+                      <span className={`text-3xl sm:text-4xl font-bold tabular-nums ${BUILD_STYLE[i].text}`}>{fmt(r.damage)}</span>
+                      <span className="block text-xs text-zinc-500 mt-1">{BUILD_STYLE[i].label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <span
+                className={`self-start sm:self-auto px-3 py-1 rounded-md text-xs font-medium border ${
+                  diff >= 0 ? "bg-blue-500/10 text-blue-400 border-blue-500/30" : "bg-white/5 text-zinc-400 border-white/10"
+                }`}
+              >
+                A is {Math.abs(diff).toFixed(0)}% {diff >= 0 ? "ahead" : "behind"}
+              </span>
+            </div>
+
+            <GarenChart
+              level={level}
+              onLevel={setLevel}
+              series={results.map((r, i) => ({
+                label: BUILD_STYLE[i].label,
+                values: r.map((x) => x.damage),
+                color: BUILD_STYLE[i].color,
+                dashed: BUILD_STYLE[i].dashed,
+              }))}
+            />
+
+            <div className="flex items-center gap-4 mt-4">
+              <span className="text-xs font-bold tracking-widest uppercase text-zinc-500 w-16">Lv {level}</span>
+              <input
+                type="range"
+                min={1}
+                max={20}
+                step={1}
+                value={level}
+                onChange={(e) => setLevel(Number(e.target.value))}
+                aria-label="Champion level"
+                className="flex-1 accent-blue-500"
+              />
+            </div>
+            <p className="text-xs text-zinc-500 mt-2">
+              E rank {eRank(level)} · {itemsNow} of 6 items · target armor {fmt(armorAt(level))}
+            </p>
+          </div>
+
+          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8 grid sm:grid-cols-2 gap-6">
+            <div>
+              <Label>Target</Label>
+              <div className="flex flex-wrap gap-2">
+                {TARGETS.map((t) => (
+                  <Pill key={t.id} active={target === t.id} onClick={() => setTarget(t.id)}>
+                    {t.label}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-3">
+              <Label>Options</Label>
+              <Toggle checked={timeline} onChange={setTimeline} label="Buy items over time" />
+              <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
+              <Toggle checked={overdrive} onChange={setOverdrive} label="Hexplate after ult (+50% AS)" />
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            {builds.map((b, i) => (
+              <BuildEditor key={i} index={i} build={b} onChange={(nb) => setBuilds((bs) => bs.map((x, j) => (j === i ? nb : x)))} />
+            ))}
+          </div>
+
+          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8 overflow-x-auto">
+            <Label>At level {level}</Label>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-zinc-500">
+                  <th className="font-medium py-2 pr-4">Stat</th>
+                  {BUILD_STYLE.map((s) => (
+                    <th key={s.label} className={`font-medium py-2 pr-4 text-right ${s.text}`}>{s.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="text-zinc-300 tabular-nums">
+                {STAT_ROWS.map(([label, f]) => (
+                  <tr key={label} className="border-t border-white/5">
+                    <td className="py-2 pr-4 text-zinc-400">{label}</td>
+                    {now.map((r, i) => (
+                      <td key={i} className="py-2 pr-4 text-right">{f(r)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-xs text-zinc-600 leading-relaxed">
+            E damage only, before runes. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
+            may change before release; ranks 2–4 are interpolated. Spins: 7 plus one per 25% bonus attack speed. Crit is
+            averaged. Target armor and the item timeline are estimates. Stats from the League of Legends Wiki.
+          </p>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,89 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Series = { label: string; values: number[]; color: string; dashed?: boolean };
+
+const PAD = { l: 44, r: 12, t: 16, b: 32 };
+
+export function GarenChart({
+  series,
+  level,
+  onLevel,
+}: {
+  series: Series[];
+  level: number;
+  onLevel: (level: number) => void;
+}) {
+  // Draw at the container's real pixel width so axis text keeps its size on phones.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(640);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = Math.round(Math.min(280, Math.max(200, W * 0.42)));
+  const levels = series[0]?.values.length ?? 0;
+  const max = Math.max(100, ...series.flatMap((s) => s.values));
+  const step = max > 3000 ? 1000 : max > 1200 ? 500 : 250;
+  const top = Math.ceil(max / step) * step;
+  const x = (i: number) => PAD.l + (i / Math.max(1, levels - 1)) * (W - PAD.l - PAD.r);
+  const y = (v: number) => H - PAD.b - (v / top) * (H - PAD.t - PAD.b);
+  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+
+  const pick = (clientX: number, el: SVGSVGElement) => {
+    const r = el.getBoundingClientRect();
+    const px = ((clientX - r.left) / r.width) * W;
+    const i = Math.round(((px - PAD.l) / (W - PAD.l - PAD.r)) * (levels - 1));
+    onLevel(Math.min(levels, Math.max(1, i + 1)));
+  };
+
+  return (
+    <div ref={wrap} className="w-full">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full h-auto touch-none select-none cursor-crosshair"
+      role="img"
+      aria-label={`E damage by level. ${series.map((s) => `${s.label}: ${Math.round(s.values[level - 1])} at level ${level}`).join(". ")}`}
+      onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
+      onPointerMove={(e) => e.buttons === 1 && pick(e.clientX, e.currentTarget)}
+    >
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.06)" />
+          <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" className="fill-zinc-500 text-[11px]">
+            {t >= 1000 ? `${t / 1000}k` : t}
+          </text>
+        </g>
+      ))}
+      {Array.from({ length: levels }, (_, i) => i + 1)
+        .filter((l) => l === 1 || l % (W < 420 ? 5 : 3) === 0 || l === levels)
+        .map((l) => (
+          <text key={l} x={x(l - 1)} y={H - 10} textAnchor="middle" className="fill-zinc-500 text-[11px]">
+            {l}
+          </text>
+        ))}
+
+      <line x1={x(level - 1)} x2={x(level - 1)} y1={PAD.t} y2={H - PAD.b} stroke="rgba(59,130,246,0.35)" strokeWidth={1.5} />
+
+      {series.map((s) => (
+        <g key={s.label}>
+          <polyline
+            fill="none"
+            stroke={s.color}
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            strokeDasharray={s.dashed ? "8 6" : undefined}
+            points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+          />
+          <circle cx={x(level - 1)} cy={y(s.values[level - 1])} r={5} fill={s.color} stroke="#000" strokeWidth={2} />
+        </g>
+      ))}
+    </svg>
+    </div>
+  );
+}

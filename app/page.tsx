@@ -7,6 +7,7 @@ import { MobileNav } from "./components/MobileNav";
 import { ProfileCircle } from "./components/ProfileCircle";
 import { SocialsSection } from "./components/SocialsSection";
 import { ExperienceSection } from "./components/ExperienceSection";
+import { GarenSection } from "./components/GarenSection";
 
 export default function Home() {
   // The footer animates in as soon as the Experience section shows up,
@@ -44,10 +45,11 @@ export default function Home() {
       </div>
 
       {/* The footer is "sticky" inside this block: while the Experience
-          section is on screen it stays pinned to the bottom of the window,
+          and Garen Lab sections are on screen it stays pinned to the bottom of the window,
           and at the end of the page it settles into its normal spot. */}
       <div ref={experienceRef} className="flex min-h-screen flex-col dark:bg-black">
         <ExperienceSection />
+        <GarenSection />
 
         <footer className="sticky bottom-0 z-40 mt-auto px-6 py-4 border-t border-white/5 bg-black/80 backdrop-blur">
           <SocialsSection show={experienceInView} />
