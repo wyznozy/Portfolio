@@ -308,6 +308,82 @@ export function GarenSection() {
           transition={{ duration: 0.8, ease: "easeOut" }}
           className="space-y-6"
         >
+          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8 grid sm:grid-cols-2 gap-6">
+            <div>
+              <Label>Target</Label>
+              <div className="flex flex-wrap gap-2">
+                {TARGETS.map((t) => (
+                  <Pill key={t.id} active={target === t.id} onClick={() => pickTarget(t.id)}>
+                    {t.label}
+                  </Pill>
+                ))}
+              </div>
+              {isDummy && (
+                <div className="mt-5">
+                  <div className="grid grid-cols-3 gap-3">
+                    {DUMMY_FIELDS.map((f) => {
+                      const bad = parseField(dummyText[f.key], f.min, f.max) === null;
+                      return (
+                        <label key={f.key} className="block">
+                          <span className="block text-xs text-zinc-500 mb-1.5">{f.label}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={f.min}
+                            max={f.max}
+                            step={1}
+                            value={dummyText[f.key]}
+                            onChange={(e) => setDummyField(f.key, e.target.value, f.min, f.max)}
+                            aria-label={f.label}
+                            aria-invalid={bad}
+                            aria-describedby={bad ? `dummy-${f.key}-err` : undefined}
+                            className={`w-full bg-black border rounded-md px-3 py-2 text-base sm:text-sm text-zinc-200 tabular-nums focus:outline-none transition-colors ${
+                              bad ? "border-red-500/60" : "border-white/10 hover:border-blue-500/30 focus:border-blue-500/60"
+                            }`}
+                          />
+                          {bad && (
+                            <span id={`dummy-${f.key}-err`} className="block text-xs text-red-400 mt-1">
+                              {f.min}–{f.max.toLocaleString("en-US")}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-zinc-500 mt-3">
+                    Practice Tool default is 1,000 health, 0 armor and 0 magic resist. E is physical damage, so magic
+                    resist doesn&apos;t change it.
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="space-y-3">
+              <Label>Options</Label>
+              <Toggle checked={timeline} onChange={setTimeline} label="Buy items at set levels" />
+              <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
+              <div className="pt-2">
+                <div className="flex items-center justify-between text-sm text-zinc-400 mb-1">
+                  <label htmlFor="lord-bonus">Lord Dominik&apos;s bonus damage</label>
+                  <span className="tabular-nums text-zinc-200">{lordPct}%</span>
+                </div>
+                <input
+                  id="lord-bonus"
+                  type="range"
+                  min={0}
+                  max={15}
+                  step={1}
+                  value={lordPct}
+                  onChange={(e) => setLordPct(Number(e.target.value))}
+                  className="w-full accent-blue-500"
+                />
+                <p className="text-xs text-zinc-500 mt-1">
+                  0–15% based on the target&apos;s bonus health. Riot doesn&apos;t publish the formula, so each target
+                  starts at an estimate. Only affects builds with Lord Dominik&apos;s.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
               <div>
@@ -401,82 +477,6 @@ export function GarenSection() {
             <p className="text-xs text-zinc-500 mt-2">
               Garen&apos;s base stats plus item stats. Effective health is health × (1 + armor ÷ 100).
             </p>
-          </div>
-
-          <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8 grid sm:grid-cols-2 gap-6">
-            <div>
-              <Label>Target</Label>
-              <div className="flex flex-wrap gap-2">
-                {TARGETS.map((t) => (
-                  <Pill key={t.id} active={target === t.id} onClick={() => pickTarget(t.id)}>
-                    {t.label}
-                  </Pill>
-                ))}
-              </div>
-              {isDummy && (
-                <div className="mt-5">
-                  <div className="grid grid-cols-3 gap-3">
-                    {DUMMY_FIELDS.map((f) => {
-                      const bad = parseField(dummyText[f.key], f.min, f.max) === null;
-                      return (
-                        <label key={f.key} className="block">
-                          <span className="block text-xs text-zinc-500 mb-1.5">{f.label}</span>
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={f.min}
-                            max={f.max}
-                            step={1}
-                            value={dummyText[f.key]}
-                            onChange={(e) => setDummyField(f.key, e.target.value, f.min, f.max)}
-                            aria-label={f.label}
-                            aria-invalid={bad}
-                            aria-describedby={bad ? `dummy-${f.key}-err` : undefined}
-                            className={`w-full bg-black border rounded-md px-3 py-2 text-base sm:text-sm text-zinc-200 tabular-nums focus:outline-none transition-colors ${
-                              bad ? "border-red-500/60" : "border-white/10 hover:border-blue-500/30 focus:border-blue-500/60"
-                            }`}
-                          />
-                          {bad && (
-                            <span id={`dummy-${f.key}-err`} className="block text-xs text-red-400 mt-1">
-                              {f.min}–{f.max.toLocaleString("en-US")}
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <p className="text-xs text-zinc-500 mt-3">
-                    Practice Tool default is 1,000 health, 0 armor and 0 magic resist. E is physical damage, so magic
-                    resist doesn&apos;t change it.
-                  </p>
-                </div>
-              )}
-            </div>
-            <div className="space-y-3">
-              <Label>Options</Label>
-              <Toggle checked={timeline} onChange={setTimeline} label="Buy items at set levels" />
-              <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
-              <div className="pt-2">
-                <div className="flex items-center justify-between text-sm text-zinc-400 mb-1">
-                  <label htmlFor="lord-bonus">Lord Dominik&apos;s bonus damage</label>
-                  <span className="tabular-nums text-zinc-200">{lordPct}%</span>
-                </div>
-                <input
-                  id="lord-bonus"
-                  type="range"
-                  min={0}
-                  max={15}
-                  step={1}
-                  value={lordPct}
-                  onChange={(e) => setLordPct(Number(e.target.value))}
-                  className="w-full accent-blue-500"
-                />
-                <p className="text-xs text-zinc-500 mt-1">
-                  0–15% based on the target&apos;s bonus health. Riot doesn&apos;t publish the formula, so each target
-                  starts at an estimate. Only affects builds with Lord Dominik&apos;s.
-                </p>
-              </div>
-            </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
