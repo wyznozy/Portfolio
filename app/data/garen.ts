@@ -4,7 +4,7 @@
 
 export type ItemId =
   | "zerks" | "steelcaps" | "mercs"
-  | "stride" | "storm" | "pd" | "reminder" | "lord" | "serylda" | "ie" | "youmuu" | "edge" | "profane" | "eclipse"
+  | "stride" | "storm" | "pd" | "shieldbow" | "reminder" | "lord" | "serylda" | "ie" | "youmuu" | "edge" | "profane" | "eclipse"
   | "sterak" | "cleaver" | "bloodmail" | "titanic" | "shojin" | "sundered" | "hexplate" | "trinity"
   | "dmp" | "thornmail" | "nature" | "heartsteel";
 
@@ -38,6 +38,7 @@ export const ITEMS: Record<ItemId, Item> = {
   stride: item({ id: "stride", name: "Stridebreaker", short: "Stride", cost: 3300, ad: 40, as: 25, hp: 450 }),
   storm: item({ id: "storm", name: "Stormrazor", short: "Storm", cost: 3200, ad: 50, as: 25, crit: 0.25 }),
   pd: item({ id: "pd", name: "Phantom Dancer", short: "PD", cost: 2650, as: 65, crit: 0.25 }),
+  shieldbow: item({ id: "shieldbow", name: "Immortal Shieldbow", short: "Shieldbow", cost: 3000, ad: 55, crit: 0.25, group: "lifeline" }),
   reminder: item({ id: "reminder", name: "Mortal Reminder", short: "Reminder", cost: 3000, ad: 35, crit: 0.25, armorPen: 0.3, group: "whisper" }),
   lord: item({ id: "lord", name: "Lord Dominik's Regards", short: "LDR", cost: 3300, ad: 35, crit: 0.25, armorPen: 0.35, group: "whisper" }),
   serylda: item({ id: "serylda", name: "Serylda's Grudge", short: "Serylda's", cost: 3000, ad: 45, armorPen: 0.35, haste: 15, group: "whisper" }),
@@ -46,7 +47,7 @@ export const ITEMS: Record<ItemId, Item> = {
   edge: item({ id: "edge", name: "Edge of Night", short: "Edge", cost: 3000, ad: 50, lethality: 15, hp: 250 }),
   profane: item({ id: "profane", name: "Profane Hydra", short: "Profane", cost: 2850, ad: 55, lethality: 18, haste: 10, group: "hydra" }),
   eclipse: item({ id: "eclipse", name: "Eclipse", short: "Eclipse", cost: 2900, ad: 60, haste: 15 }),
-  sterak: item({ id: "sterak", name: "Sterak's Gage", short: "Sterak's", cost: 3200, hp: 400 }),
+  sterak: item({ id: "sterak", name: "Sterak's Gage", short: "Sterak's", cost: 3200, hp: 400, group: "lifeline" }), // Lifeline: can't pair with Shieldbow
   cleaver: item({ id: "cleaver", name: "Black Cleaver", short: "Cleaver", cost: 3000, ad: 45, hp: 400, haste: 20, shred: 0.3 }),
   bloodmail: item({ id: "bloodmail", name: "Overlord's Bloodmail", short: "Bloodmail", cost: 3300, ad: 40, hp: 550 }),
   titanic: item({ id: "titanic", name: "Titanic Hydra", short: "Titanic", cost: 3300, ad: 40, hp: 600, group: "hydra" }),
@@ -66,6 +67,7 @@ export type Preset = { name: string; items: ItemId[] };
 
 export const PRESETS: Preset[] = [
   { name: "Meta crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "youmuu"] },
+  { name: "Shieldbow crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "shieldbow"] },
   { name: "HP + spins", items: ["stride", "zerks", "pd", "bloodmail", "cleaver", "hexplate"] },
   { name: "Sterak's bruiser", items: ["stride", "zerks", "pd", "sterak", "cleaver", "bloodmail"] },
   { name: "Full HP", items: ["stride", "zerks", "sterak", "cleaver", "bloodmail", "dmp"] },
@@ -95,6 +97,32 @@ const E_BASE = [4, 7, 10, 13, 16];
 const E_AD_CURRENT = [0.4, 0.43, 0.46, 0.49, 0.52];
 const E_AD_NEW = [0.38, 0.4, 0.42, 0.44, 0.46]; // ranks 2-4 interpolated from the 38-46% leak
 const E_HP_NEW = 0.025;
+
+// What each source adds to one E spin under the current and the new ratios
+// (raw damage, before crit, armor and the closest-target bonus).
+export type BreakdownRow = { label: string; ad: number; hp: number; current: number; next: number };
+
+export function eBreakdown(level: number, items: ItemId[]) {
+  const g = growth(level);
+  const baseAD = 69 + 4.5 * g;
+  const r = eRank(level) - 1;
+  const cur = E_AD_CURRENT[r];
+  const nxt = E_AD_NEW[r];
+  const list = items.map((id) => ITEMS[id]);
+  const bonusHP = list.reduce((t, it) => t + it.hp, 0);
+  const row = (label: string, ad: number, hp: number, base = 0): BreakdownRow => ({
+    label, ad, hp, current: base + cur * ad, next: base + nxt * ad + E_HP_NEW * hp,
+  });
+  const rows = [row(`E base damage (rank ${r + 1})`, 0, 0, E_BASE[r]), row("Garen's base AD", baseAD, 0)];
+  for (const it of list) {
+    let ad = it.ad;
+    if (it.id === "sterak") ad += 0.5 * baseAD; // Sterak's gives bonus AD equal to half of base AD
+    if (it.id === "bloodmail") ad += 0.025 * bonusHP; // Bloodmail turns all bonus health into AD
+    rows.push(row(it.name, ad, it.hp));
+  }
+  const total = (k: "current" | "next") => rows.reduce((t, x) => t + x[k], 0);
+  return { rows, rank: r + 1, ratios: { current: cur, next: nxt, hp: E_HP_NEW }, current: total("current"), next: total("next") };
+}
 
 export type CalcOptions = {
   level: number;
