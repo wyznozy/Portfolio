@@ -210,7 +210,6 @@ export function GarenSection() {
   const [target, setTarget] = useState("bruiser");
   const [timeline, setTimeline] = useState(true);
   const [closest, setClosest] = useState(true);
-  const [overdrive, setOverdrive] = useState(false);
   const [metric, setMetric] = useState("hp");
 
   const armorAt = TARGETS.find((t) => t.id === target)!.armor;
@@ -225,11 +224,10 @@ export function GarenSection() {
             ratios: b.ratios,
             armor: armorAt(lv),
             closest,
-            overdrive,
           }),
         );
       }),
-    [builds, timeline, closest, overdrive, armorAt],
+    [builds, timeline, closest, armorAt],
   );
 
   const now = results.map((r) => r[level - 1]);
@@ -366,7 +364,6 @@ export function GarenSection() {
               <Label>Options</Label>
               <Toggle checked={timeline} onChange={setTimeline} label="Buy items at set levels" />
               <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
-              <Toggle checked={overdrive} onChange={setOverdrive} label="Hexplate after ult (+50% AS)" />
             </div>
           </div>
 

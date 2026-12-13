@@ -98,7 +98,6 @@ export type CalcOptions = {
   ratios: "current" | "new";
   armor: number;
   closest: boolean;
-  overdrive: boolean; // Hexplate's +50% attack speed after casting R
 };
 
 export type CalcResult = {
@@ -117,7 +116,7 @@ export type CalcResult = {
   cost: number;
 };
 
-export function calcE({ level, items, ratios, armor, closest, overdrive }: CalcOptions): CalcResult {
+export function calcE({ level, items, ratios, armor, closest }: CalcOptions): CalcResult {
   const g = growth(level);
   const baseAD = 69 + 4.5 * g;
   const list = items.map((id) => ITEMS[id]);
@@ -126,8 +125,7 @@ export function calcE({ level, items, ratios, armor, closest, overdrive }: CalcO
 
   let bonusAD = sum("ad");
   const bonusHP = sum("hp");
-  let bonusAS = 3.65 * g + sum("as");
-  if (overdrive && items.includes("hexplate")) bonusAS += 50;
+  const bonusAS = 3.65 * g + sum("as");
   const crit = Math.min(1, sum("crit"));
   const pen = Math.max(0, ...list.map((it) => it.armorPen)); // Last Whisper items don't stack
   const lethality = sum("lethality");
