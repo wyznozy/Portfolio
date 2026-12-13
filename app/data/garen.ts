@@ -119,6 +119,8 @@ export type CalcResult = {
   effectiveHP: number; // vs physical damage
   bonusAS: number;
   crit: number;
+  armorPen: number; // 0-1, best Last Whisper item
+  lethality: number;
   cost: number;
 };
 
@@ -167,7 +169,7 @@ export function calcE({ level, items, ratios, armor, closest, lordBonus = 0 }: C
   const myMR = 32 + 1.55 * g + sum("mr");
 
   return {
-    damage, spins, perSpin, hits, totalAD, totalHP, bonusHP, bonusAS, crit,
+    damage, spins, perSpin, hits, totalAD, totalHP, bonusHP, bonusAS, crit, armorPen: pen, lethality,
     armor: myArmor, mr: myMR, haste: sum("haste"),
     effectiveHP: totalHP * (1 + myArmor / 100),
     cost: sum("cost"),

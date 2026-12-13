@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Series = { label: string; values: number[]; color: string; dashed?: boolean };
+type Series = { label: string; values: number[]; color: string; dashed?: boolean; detail?: string };
 
 const PAD = { l: 44, r: 12, t: 16, b: 32 };
 
@@ -49,6 +49,27 @@ export function GarenChart({
 
   return (
     <div ref={wrap} className="w-full">
+    <ul className="flex flex-wrap gap-2 mb-3" aria-hidden="true">
+      {series.map((s) => (
+        <li
+          key={s.label}
+          className="flex items-center gap-3 rounded-lg border border-white/5 bg-black/40 px-3 py-2"
+        >
+          <svg width="28" height="10" className="flex-shrink-0">
+            <line x1="1" y1="5" x2="27" y2="5" stroke={s.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={s.dashed ? "6 5" : undefined} />
+            <circle cx="14" cy="5" r="3.5" fill={s.color} stroke="#000" strokeWidth="1.5" />
+          </svg>
+          <span className="leading-tight">
+            <span className="block text-sm font-semibold" style={{ color: s.color }}>{s.label}</span>
+            {s.detail && <span className="block text-xs text-zinc-500">{s.detail}</span>}
+          </span>
+          <span className="ml-2 text-right leading-tight">
+            <span className="block text-sm font-semibold text-zinc-100 tabular-nums">{format(Math.round(s.values[level - 1]))}</span>
+            <span className="block text-[11px] text-zinc-500">Lv {level}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full h-auto touch-none select-none cursor-crosshair"
@@ -90,6 +111,7 @@ export function GarenChart({
         </g>
       ))}
     </svg>
+    <p className="text-center text-[11px] text-zinc-500 -mt-1" aria-hidden="true">Champion level</p>
     </div>
   );
 }
