@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ITEMS,
   ITEM_LIST,
@@ -94,6 +94,29 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
     </label>
   );
 }
+
+// Practice Tool dummy settings: input text plus allowed range.
+const DUMMY_FIELDS = [
+  { key: "hp", label: "Health", min: 1, max: 100000 },
+  { key: "armor", label: "Armor", min: 0, max: 1000 },
+  { key: "mr", label: "Magic resist", min: 0, max: 1000 },
+] as const;
+type DummyKey = (typeof DUMMY_FIELDS)[number]["key"];
+
+const parseField = (text: string, min: number, max: number) => {
+  const n = Number(text);
+  return text.trim() !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+
+// Spin number that brings the dummy to 0, or null if one E doesn't kill it.
+const killSpin = (hits: number[], hp: number) => {
+  let total = 0;
+  for (let i = 0; i < hits.length; i++) {
+    total += hits[i];
+    if (total >= hp) return i + 1;
+  }
+  return null;
+};
 
 const Label = ({ children }: { children: React.ReactNode }) => (
   <span className="text-xs font-bold tracking-widest uppercase text-zinc-500 block mb-3">{children}</span>
@@ -211,8 +234,22 @@ export function GarenSection() {
   const [timeline, setTimeline] = useState(true);
   const [closest, setClosest] = useState(true);
   const [metric, setMetric] = useState("hp");
+  const [dummyText, setDummyText] = useState<Record<DummyKey, string>>({ hp: "1000", armor: "0", mr: "0" });
+  const [dummy, setDummy] = useState<Record<DummyKey, number>>({ hp: 1000, armor: 0, mr: 0 });
 
-  const armorAt = TARGETS.find((t) => t.id === target)!.armor;
+  const setDummyField = (key: DummyKey, text: string, min: number, max: number) => {
+    setDummyText((d) => ({ ...d, [key]: text }));
+    const n = parseField(text, min, max);
+    if (n !== null) setDummy((d) => ({ ...d, [key]: n }));
+  };
+
+  const isDummy = target === "dummy";
+  const presetArmor = TARGETS.find((t) => t.id === target)!.armor;
+  const dummyArmor = dummy.armor;
+  const armorAt = useCallback(
+    (lv: number) => (isDummy ? dummyArmor : presetArmor(lv)),
+    [isDummy, dummyArmor, presetArmor],
+  );
 
   const results = useMemo(
     () =>
@@ -234,6 +271,10 @@ export function GarenSection() {
   const diff = now[1].damage > 0 ? (now[0].damage / now[1].damage - 1) * 100 : 0;
   const m = METRICS.find((x) => x.id === metric)!;
   const unit = m.unit ?? "";
+  const dummyNote = (r: CalcResult) => {
+    const k = killSpin(r.hits, dummy.hp);
+    return k ? `Kills on spin ${k} of ${r.spins}` : `${fmt((r.damage / dummy.hp) * 100)}% of dummy health`;
+  };
   const ownedAt = (b: Build) => b.slots.filter((s, i) => s && (!timeline || b.buyAt[i] <= level)).length;
 
   return (
@@ -269,6 +310,11 @@ export function GarenSection() {
                     <div key={i}>
                       <span className={`text-3xl sm:text-4xl font-bold tabular-nums ${BUILD_STYLE[i].text}`}>{fmt(r.damage)}</span>
                       <span className="block text-xs text-zinc-500 mt-1">{BUILD_STYLE[i].label}</span>
+                      {isDummy && (
+                        <span className="block text-xs text-zinc-400 mt-1">
+                          {dummyNote(r)}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -309,6 +355,7 @@ export function GarenSection() {
             <p className="text-xs text-zinc-500 mt-2">
               E rank {eRank(level)} · items owned: A {ownedAt(builds[0])}, B {ownedAt(builds[1])} · target armor{" "}
               {fmt(armorAt(level))}
+              {isDummy && ` · magic resist ${fmt(dummy.mr)} · health ${fmt(dummy.hp)}`}
             </p>
           </div>
 
@@ -359,6 +406,44 @@ export function GarenSection() {
                   </Pill>
                 ))}
               </div>
+              {isDummy && (
+                <div className="mt-5">
+                  <div className="grid grid-cols-3 gap-3">
+                    {DUMMY_FIELDS.map((f) => {
+                      const bad = parseField(dummyText[f.key], f.min, f.max) === null;
+                      return (
+                        <label key={f.key} className="block">
+                          <span className="block text-xs text-zinc-500 mb-1.5">{f.label}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={f.min}
+                            max={f.max}
+                            step={1}
+                            value={dummyText[f.key]}
+                            onChange={(e) => setDummyField(f.key, e.target.value, f.min, f.max)}
+                            aria-label={f.label}
+                            aria-invalid={bad}
+                            aria-describedby={bad ? `dummy-${f.key}-err` : undefined}
+                            className={`w-full bg-black border rounded-md px-3 py-2 text-base sm:text-sm text-zinc-200 tabular-nums focus:outline-none transition-colors ${
+                              bad ? "border-red-500/60" : "border-white/10 hover:border-blue-500/30 focus:border-blue-500/60"
+                            }`}
+                          />
+                          {bad && (
+                            <span id={`dummy-${f.key}-err`} className="block text-xs text-red-400 mt-1">
+                              {f.min}–{f.max.toLocaleString("en-US")}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-zinc-500 mt-3">
+                    Practice Tool default is 1,000 health, 0 armor and 0 magic resist. E is physical damage, so magic
+                    resist doesn&apos;t change it.
+                  </p>
+                </div>
+              )}
             </div>
             <div className="space-y-3">
               <Label>Options</Label>

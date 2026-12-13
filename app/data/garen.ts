@@ -78,7 +78,7 @@ export type Target = { id: string; label: string; armor: (level: number) => numb
 const growth = (level: number) => (level - 1) * (0.7025 + 0.0175 * (level - 1));
 
 export const TARGETS: Target[] = [
-  { id: "dummy", label: "Dummy", armor: () => 0 },
+  { id: "dummy", label: "Dummy", armor: () => 0 }, // Practice Tool default; the section lets you set it
   { id: "squishy", label: "Squishy", armor: (n) => 28 + 4.5 * growth(n) + (n >= 17 ? 40 : 0) },
   { id: "bruiser", label: "Bruiser", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 70 : n >= 15 ? 50 : 0) },
   { id: "tank", label: "Tank", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 210 : n >= 17 ? 170 : n >= 15 ? 130 : n >= 12 ? 90 : 45) },
@@ -104,6 +104,7 @@ export type CalcResult = {
   damage: number;
   spins: number;
   perSpin: number;
+  hits: number[]; // damage of each spin after armor
   totalAD: number;
   totalHP: number;
   bonusHP: number;
@@ -145,11 +146,14 @@ export function calcE({ level, items, ratios, armor, closest }: CalcOptions): Ca
   const perSpin = raw * critMult * (closest ? 1.25 : 1);
 
   let damage = 0;
+  const hits: number[] = [];
   for (let k = 1; k <= spins; k++) {
     let a = armor * (1 - (Math.min(5, k - 1) / 5) * shred); // Cleaver stacks from earlier hits
     if (k >= 7) a *= 0.75; // E shreds 25% after 6 hits
     a = Math.max(0, a * (1 - pen) - lethality);
-    damage += (perSpin * 100) / (100 + a);
+    const hit = (perSpin * 100) / (100 + a);
+    hits.push(hit);
+    damage += hit;
   }
 
   const totalHP = 690 + 98 * g + bonusHP;
@@ -157,7 +161,7 @@ export function calcE({ level, items, ratios, armor, closest }: CalcOptions): Ca
   const myMR = 32 + 1.55 * g + sum("mr");
 
   return {
-    damage, spins, perSpin, totalAD, totalHP, bonusHP, bonusAS, crit,
+    damage, spins, perSpin, hits, totalAD, totalHP, bonusHP, bonusAS, crit,
     armor: myArmor, mr: myMR, haste: sum("haste"),
     effectiveHP: totalHP * (1 + myArmor / 100),
     cost: sum("cost"),
