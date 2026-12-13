@@ -8,6 +8,7 @@ import {
   PRESETS,
   TARGETS,
   calcE,
+  eBreakdown,
   eRank,
   type CalcResult,
   type ItemId,
@@ -69,16 +70,8 @@ const FULL_STATS: [string, (r: CalcResult) => string][] = [
   ["Gold", (r) => fmt(r.cost)],
 ];
 
-// Stats you can plot on the second chart.
-const METRICS: { id: string; label: string; get: (r: CalcResult) => number; unit?: string }[] = [
-  { id: "hp", label: "Health", get: (r) => r.totalHP },
-  { id: "armor", label: "Armor", get: (r) => r.armor },
-  { id: "mr", label: "Magic resist", get: (r) => r.mr },
-  { id: "ehp", label: "Effective health", get: (r) => r.effectiveHP },
-  { id: "ad", label: "Total AD", get: (r) => r.totalAD },
-  { id: "as", label: "Bonus attack speed", get: (r) => r.bonusAS, unit: "%" },
-  { id: "spins", label: "Spins", get: (r) => r.spins },
-];
+const fmt1 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pct = (n: number, digits = 0) => `${(n * 100).toFixed(digits)}%`;
 
 function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -272,7 +265,6 @@ export function GarenSection() {
   const [target, setTarget] = useState("bruiser");
   const [timeline, setTimeline] = useState(true);
   const [closest, setClosest] = useState(true);
-  const [metric, setMetric] = useState("hp");
   const [dummyText, setDummyText] = useState<Record<DummyKey, string>>({ hp: "1000", armor: "0", mr: "0" });
   const [dummy, setDummy] = useState<Record<DummyKey, number>>({ hp: 1000, armor: 0, mr: 0 });
 
@@ -315,8 +307,9 @@ export function GarenSection() {
 
   const now = results.map((r) => r[level - 1]);
   const diff = now[1].damage > 0 ? (now[0].damage / now[1].damage - 1) * 100 : 0;
-  const m = METRICS.find((x) => x.id === metric)!;
-  const unit = m.unit ?? "";
+  const breakdowns = builds.map((b) =>
+    eBreakdown(level, b.slots.filter((s, i): s is ItemId => !!s && (!timeline || b.buyAt[i] <= level))),
+  );
   const dummyNote = (r: CalcResult) => {
     const k = killSpin(r.hits, dummy.hp);
     return k ? `Kills on spin ${k} of ${r.spins}` : `${fmt((r.damage / dummy.hp) * 100)}% of dummy health`;
@@ -483,40 +476,65 @@ export function GarenSection() {
           </div>
 
           <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-8">
-            <Label>{m.label} · level {level}</Label>
-            <div className="flex items-baseline gap-6 mb-5">
-              {now.map((r, i) => (
-                <div key={i}>
-                  <span className={`text-2xl sm:text-3xl font-bold tabular-nums ${BUILD_STYLE[i].text}`}>
-                    {fmt(m.get(r))}
-                    {unit}
-                  </span>
-                  <span className="block text-xs text-zinc-500 mt-1">{BUILD_STYLE[i].label}</span>
+            <Label>What each item adds to one E spin · level {level}</Label>
+            <p className="text-sm text-zinc-400 mb-6">
+              E rank {breakdowns[0].rank}. Current E: {pct(breakdowns[0].ratios.current)} AD. New E:{" "}
+              {pct(breakdowns[0].ratios.next)} AD + {pct(breakdowns[0].ratios.hp, 1)} bonus health.
+            </p>
+            <div className="grid md:grid-cols-2 gap-8">
+              {breakdowns.map((bd, i) => (
+                <div key={i} className="overflow-x-auto">
+                  <h3 className={`text-sm font-bold mb-2 ${BUILD_STYLE[i].text}`}>
+                    {BUILD_STYLE[i].label} <span className="font-normal text-zinc-500">· {presetName(builds[i])}</span>
+                  </h3>
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-zinc-500">
+                        <th className="font-medium py-2 pr-3">Source</th>
+                        <th className="font-medium py-2 pr-3 text-right">Current E</th>
+                        <th className="font-medium py-2 pr-3 text-right">New E</th>
+                        <th className="font-medium py-2 text-right">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {bd.rows.map((row) => {
+                        const d = row.next - row.current;
+                        return (
+                          <tr key={row.label} className="border-t border-white/5">
+                            <td className="py-2 pr-3">
+                              <span className="block text-zinc-300">{row.label}</span>
+                              {(row.ad > 0 || row.hp > 0) && (
+                                <span className="block text-[11px] text-zinc-500">
+                                  {[row.ad > 0 && `${fmt(row.ad)} AD`, row.hp > 0 && `${fmt(row.hp)} health`].filter(Boolean).join(" · ")}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-3 text-right text-zinc-400">{fmt1(row.current)}</td>
+                            <td className="py-2 pr-3 text-right text-zinc-200">{fmt1(row.next)}</td>
+                            <td className={`py-2 text-right ${d > 0.05 ? "text-emerald-400" : d < -0.05 ? "text-red-400" : "text-zinc-500"}`}>
+                              {d > 0.05 ? "+" : ""}
+                              {fmt1(d)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="border-t border-white/15 font-semibold">
+                        <td className="py-2 pr-3 text-zinc-200">Per spin</td>
+                        <td className="py-2 pr-3 text-right text-zinc-300">{fmt1(bd.current)}</td>
+                        <td className="py-2 pr-3 text-right text-zinc-100">{fmt1(bd.next)}</td>
+                        <td className={`py-2 text-right ${bd.next >= bd.current ? "text-emerald-400" : "text-red-400"}`}>
+                          {bd.next >= bd.current ? "+" : ""}
+                          {fmt1(bd.next - bd.current)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2 mb-5">
-              {METRICS.map((x) => (
-                <Pill key={x.id} active={metric === x.id} onClick={() => setMetric(x.id)}>
-                  {x.label}
-                </Pill>
-              ))}
-            </div>
-            <GarenChart
-              level={level}
-              onLevel={setLevel}
-              label={`${m.label} by level`}
-              format={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : `${v}${unit}`)}
-              series={results.map((r, i) => ({
-                label: BUILD_STYLE[i].label,
-                values: r.map(m.get),
-                detail: presetName(builds[i]),
-                color: BUILD_STYLE[i].color,
-                dashed: BUILD_STYLE[i].dashed,
-              }))}
-            />
-            <p className="text-xs text-zinc-500 mt-2">
-              Garen&apos;s base stats plus item stats. Effective health is health × (1 + armor ÷ 100).
+            <p className="text-xs text-zinc-500 mt-4">
+              Raw damage per spin from the items owned at this level, before crit, armor and the closest-target bonus. Items
+              that add attack speed also add spins, which isn&apos;t shown here.
             </p>
           </div>
 
