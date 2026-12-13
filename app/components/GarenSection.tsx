@@ -35,6 +35,9 @@ const fromPreset = (name: string, ratios: Ratios): Build => ({
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
+// Legend text: the preset a build matches, or "Custom".
+const presetName = (b: Build) => PRESETS.find((p) => p.items.join() === b.slots.join())?.name ?? "Custom";
+
 const STAT_ROWS: [string, (r: CalcResult) => string][] = [
   ["Spins", (r) => String(r.spins)],
   ["Damage per spin", (r) => fmt(r.perSpin)],
@@ -47,6 +50,22 @@ const STAT_ROWS: [string, (r: CalcResult) => string][] = [
   ["Bonus attack speed", (r) => `${fmt(r.bonusAS)}%`],
   ["Crit chance", (r) => `${fmt(r.crit * 100)}%`],
   ["Ability haste", (r) => fmt(r.haste)],
+  ["Gold", (r) => fmt(r.cost)],
+];
+
+// Stat tracker under each build's item picker.
+const FULL_STATS: [string, (r: CalcResult) => string][] = [
+  ["Total AD", (r) => fmt(r.totalAD)],
+  ["Health", (r) => fmt(r.totalHP)],
+  ["Armor", (r) => fmt(r.armor)],
+  ["Magic resist", (r) => fmt(r.mr)],
+  ["Bonus attack speed", (r) => `${fmt(r.bonusAS)}%`],
+  ["Crit chance", (r) => `${fmt(r.crit * 100)}%`],
+  ["Ability haste", (r) => fmt(r.haste)],
+  ["Armor pen", (r) => `${fmt(r.armorPen * 100)}%`],
+  ["Lethality", (r) => fmt(r.lethality)],
+  ["E spins", (r) => String(r.spins)],
+  ["Effective health", (r) => fmt(r.effectiveHP)],
   ["Gold", (r) => fmt(r.cost)],
 ];
 
@@ -145,6 +164,14 @@ function BuildEditor({
     onChange({ ...build, buyAt });
   };
   const hasBoots = (except: number) => build.slots.some((s, i) => i !== except && s && ITEMS[s].boots);
+  // Level 20 with every chosen item, whatever level it's bought at.
+  const full = calcE({
+    level: 20,
+    items: build.slots.filter((s): s is ItemId => !!s),
+    ratios: build.ratios,
+    armor: 0,
+    closest: false,
+  });
 
   return (
     <div className="bg-[#131313] border border-white/5 rounded-xl p-5 sm:p-6">
@@ -223,6 +250,18 @@ function BuildEditor({
           </li>
         ))}
       </ol>
+
+      <div className="mt-5 pt-5 border-t border-white/5">
+        <Label>Level 20 · all items</Label>
+        <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
+          {FULL_STATS.map(([label, f]) => (
+            <div key={label}>
+              <dt className="text-[11px] text-zinc-500">{label}</dt>
+              <dd className="text-sm font-semibold text-zinc-200 tabular-nums">{f(full)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   );
 }
@@ -417,6 +456,7 @@ export function GarenSection() {
               series={results.map((r, i) => ({
                 label: BUILD_STYLE[i].label,
                 values: r.map((x) => x.damage),
+                detail: `${presetName(builds[i])} · ${builds[i].ratios === "new" ? "New E" : "Current E"}`,
                 color: BUILD_STYLE[i].color,
                 dashed: BUILD_STYLE[i].dashed,
               }))}
@@ -470,6 +510,7 @@ export function GarenSection() {
               series={results.map((r, i) => ({
                 label: BUILD_STYLE[i].label,
                 values: r.map(m.get),
+                detail: presetName(builds[i]),
                 color: BUILD_STYLE[i].color,
                 dashed: BUILD_STYLE[i].dashed,
               }))}
