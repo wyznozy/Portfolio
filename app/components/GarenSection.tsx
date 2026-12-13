@@ -285,7 +285,7 @@ export function GarenSection() {
   const ownedAt = (b: Build) => b.slots.filter((s, i) => s && (!timeline || b.buyAt[i] <= level)).length;
 
   return (
-    <div id="GarenSection" className="flex flex-col items-center dark:bg-black py-24 px-6 md:px-16 lg:pl-60 xl:pl-88">
+    <div id="GarenSection" className="flex flex-col items-center bg-black py-16 md:py-24 px-6 md:px-16">
       <div className="w-full max-w-4xl">
         <motion.header
           initial={{ opacity: 0, y: 40 }}
