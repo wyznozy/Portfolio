@@ -243,6 +243,12 @@ export function GarenSection() {
     if (n !== null) setDummy((d) => ({ ...d, [key]: n }));
   };
 
+  const [lordPct, setLordPct] = useState(TARGETS.find((t) => t.id === "bruiser")!.lord * 100);
+  const pickTarget = (id: string) => {
+    setTarget(id);
+    setLordPct(Math.round(TARGETS.find((t) => t.id === id)!.lord * 100));
+  };
+
   const isDummy = target === "dummy";
   const presetArmor = TARGETS.find((t) => t.id === target)!.armor;
   const dummyArmor = dummy.armor;
@@ -261,10 +267,11 @@ export function GarenSection() {
             ratios: b.ratios,
             armor: armorAt(lv),
             closest,
+            lordBonus: lordPct / 100,
           }),
         );
       }),
-    [builds, timeline, closest, armorAt],
+    [builds, timeline, closest, armorAt, lordPct],
   );
 
   const now = results.map((r) => r[level - 1]);
@@ -401,7 +408,7 @@ export function GarenSection() {
               <Label>Target</Label>
               <div className="flex flex-wrap gap-2">
                 {TARGETS.map((t) => (
-                  <Pill key={t.id} active={target === t.id} onClick={() => setTarget(t.id)}>
+                  <Pill key={t.id} active={target === t.id} onClick={() => pickTarget(t.id)}>
                     {t.label}
                   </Pill>
                 ))}
@@ -449,6 +456,26 @@ export function GarenSection() {
               <Label>Options</Label>
               <Toggle checked={timeline} onChange={setTimeline} label="Buy items at set levels" />
               <Toggle checked={closest} onChange={setClosest} label="Closest target (+25%)" />
+              <div className="pt-2">
+                <div className="flex items-center justify-between text-sm text-zinc-400 mb-1">
+                  <label htmlFor="lord-bonus">Lord Dominik&apos;s bonus damage</label>
+                  <span className="tabular-nums text-zinc-200">{lordPct}%</span>
+                </div>
+                <input
+                  id="lord-bonus"
+                  type="range"
+                  min={0}
+                  max={15}
+                  step={1}
+                  value={lordPct}
+                  onChange={(e) => setLordPct(Number(e.target.value))}
+                  className="w-full accent-blue-500"
+                />
+                <p className="text-xs text-zinc-500 mt-1">
+                  0–15% based on the target&apos;s bonus health. Riot doesn&apos;t publish the formula, so each target
+                  starts at an estimate. Only affects builds with Lord Dominik&apos;s.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -483,7 +510,7 @@ export function GarenSection() {
           </div>
 
           <p className="text-xs text-zinc-600 leading-relaxed">
-            Damage is E only, before runes. Item passives that don&apos;t add raw stats (Shojin&apos;s damage stacks, Titanic, Giant Slayer, Bloodmail&apos;s low-health bonus) aren&apos;t counted, nor is Garen&apos;s W armor and magic resist. Levels 19–20 need the top lane role quest; their stats continue the normal level growth. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
+            Damage is E only, before runes. Item passives that don&apos;t add raw stats (Shojin&apos;s damage stacks, Titanic, Stormrazor&apos;s bolt, Bloodmail&apos;s low-health bonus) aren&apos;t counted (Lord Dominik&apos;s bonus is set by hand above and assumed to apply to E), nor is Garen&apos;s W armor and magic resist. Levels 19–20 need the top lane role quest; their stats continue the normal level growth. New ratios come from a PBE leak (38–46% AD plus 2.5% bonus health per spin) and
             may change before release; ranks 2–4 are interpolated. Spins: 7 plus one per 25% bonus attack speed. Crit is
             averaged. Target armor and the default buy levels are estimates. Stats from the League of Legends Wiki.
           </p>

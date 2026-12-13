@@ -4,7 +4,7 @@
 
 export type ItemId =
   | "zerks" | "steelcaps" | "mercs"
-  | "stride" | "pd" | "reminder" | "lord" | "serylda" | "ie" | "youmuu" | "edge" | "profane" | "eclipse"
+  | "stride" | "storm" | "pd" | "reminder" | "lord" | "serylda" | "ie" | "youmuu" | "edge" | "profane" | "eclipse"
   | "sterak" | "cleaver" | "bloodmail" | "titanic" | "shojin" | "sundered" | "hexplate" | "trinity"
   | "dmp" | "thornmail" | "nature" | "heartsteel";
 
@@ -36,6 +36,7 @@ export const ITEMS: Record<ItemId, Item> = {
   steelcaps: item({ id: "steelcaps", name: "Plated Steelcaps", short: "Steelcaps", cost: 1200, armor: 25, boots: true }),
   mercs: item({ id: "mercs", name: "Mercury's Treads", short: "Mercs", cost: 1250, mr: 20, boots: true }),
   stride: item({ id: "stride", name: "Stridebreaker", short: "Stride", cost: 3300, ad: 40, as: 25, hp: 450 }),
+  storm: item({ id: "storm", name: "Stormrazor", short: "Storm", cost: 3200, ad: 50, as: 25, crit: 0.25 }),
   pd: item({ id: "pd", name: "Phantom Dancer", short: "PD", cost: 2650, as: 65, crit: 0.25 }),
   reminder: item({ id: "reminder", name: "Mortal Reminder", short: "Reminder", cost: 3000, ad: 35, crit: 0.25, armorPen: 0.3, group: "whisper" }),
   lord: item({ id: "lord", name: "Lord Dominik's Regards", short: "LDR", cost: 3300, ad: 35, crit: 0.25, armorPen: 0.35, group: "whisper" }),
@@ -69,19 +70,22 @@ export const PRESETS: Preset[] = [
   { name: "Sterak's bruiser", items: ["stride", "zerks", "pd", "sterak", "cleaver", "bloodmail"] },
   { name: "Full HP", items: ["stride", "zerks", "sterak", "cleaver", "bloodmail", "dmp"] },
   { name: "Youmuu's", items: ["stride", "zerks", "pd", "youmuu", "cleaver", "sterak"] },
+  { name: "Stormrazor crit", items: ["storm", "zerks", "pd", "lord", "ie", "youmuu"] },
   { name: "Lethality", items: ["stride", "zerks", "youmuu", "profane", "edge", "serylda"] },
   { name: "Tanky", items: ["stride", "steelcaps", "sterak", "titanic", "thornmail", "nature"] },
 ];
 
-export type Target = { id: string; label: string; armor: (level: number) => number };
+// lord: estimated Lord Dominik's bonus vs this target (0-0.15). The wiki gives 0-15% based on the
+// target's bonus health but no formula, so these are starting guesses the section lets you change.
+export type Target = { id: string; label: string; armor: (level: number) => number; lord: number };
 
 const growth = (level: number) => (level - 1) * (0.7025 + 0.0175 * (level - 1));
 
 export const TARGETS: Target[] = [
-  { id: "dummy", label: "Dummy", armor: () => 0 }, // Practice Tool default; the section lets you set it
-  { id: "squishy", label: "Squishy", armor: (n) => 28 + 4.5 * growth(n) + (n >= 17 ? 40 : 0) },
-  { id: "bruiser", label: "Bruiser", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 70 : n >= 15 ? 50 : 0) },
-  { id: "tank", label: "Tank", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 210 : n >= 17 ? 170 : n >= 15 ? 130 : n >= 12 ? 90 : 45) },
+  { id: "dummy", label: "Dummy", armor: () => 0, lord: 0 }, // Practice Tool default; the section lets you set it
+  { id: "squishy", label: "Squishy", armor: (n) => 28 + 4.5 * growth(n) + (n >= 17 ? 40 : 0), lord: 0.02 },
+  { id: "bruiser", label: "Bruiser", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 70 : n >= 15 ? 50 : 0), lord: 0.08 },
+  { id: "tank", label: "Tank", armor: (n) => 36 + 4.7 * growth(n) + (n >= 19 ? 210 : n >= 17 ? 170 : n >= 15 ? 130 : n >= 12 ? 90 : 45), lord: 0.15 },
 ];
 
 // E max skill order (E, Q, W, E, E, R, E, Q, E): E ranks at levels 1, 4, 5, 7, 9.
@@ -98,6 +102,7 @@ export type CalcOptions = {
   ratios: "current" | "new";
   armor: number;
   closest: boolean;
+  lordBonus?: number; // Lord Dominik's increased damage, 0-0.15, if the build has it
 };
 
 export type CalcResult = {
@@ -117,7 +122,7 @@ export type CalcResult = {
   cost: number;
 };
 
-export function calcE({ level, items, ratios, armor, closest }: CalcOptions): CalcResult {
+export function calcE({ level, items, ratios, armor, closest, lordBonus = 0 }: CalcOptions): CalcResult {
   const g = growth(level);
   const baseAD = 69 + 4.5 * g;
   const list = items.map((id) => ITEMS[id]);
@@ -143,7 +148,8 @@ export function calcE({ level, items, ratios, armor, closest }: CalcOptions): Ca
   const raw = ratios === "new"
     ? E_BASE[r] + E_AD_NEW[r] * totalAD + E_HP_NEW * bonusHP
     : E_BASE[r] + E_AD_CURRENT[r] * totalAD;
-  const perSpin = raw * critMult * (closest ? 1.25 : 1);
+  const lord = items.includes("lord") ? 1 + Math.min(0.15, Math.max(0, lordBonus)) : 1;
+  const perSpin = raw * critMult * (closest ? 1.25 : 1) * lord;
 
   let damage = 0;
   const hits: number[] = [];
