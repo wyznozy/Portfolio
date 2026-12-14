@@ -63,18 +63,60 @@ export const ITEMS: Record<ItemId, Item> = {
 
 export const ITEM_LIST = Object.values(ITEMS);
 
-export type Preset = { name: string; items: ItemId[] };
+// Groupings for the item picker.
+export const ITEM_ROLES: { role: string; items: ItemId[] }[] = [
+  { role: "Boots", items: ["zerks", "steelcaps", "mercs"] },
+  { role: "Crit", items: ["storm", "pd", "shieldbow", "reminder", "lord", "ie"] },
+  { role: "Fighter", items: ["stride", "sterak", "cleaver", "bloodmail", "titanic", "shojin", "sundered", "hexplate", "trinity"] },
+  { role: "Lethality", items: ["youmuu", "edge", "profane", "eclipse", "serylda"] },
+  { role: "Tank", items: ["dmp", "thornmail", "nature", "heartsteel"] },
+];
+
+const GROUP_NAMES: Record<string, string> = { whisper: "Last Whisper", hydra: "Hydra", lifeline: "Lifeline" };
+
+// Why an item can't go in this slot, or null if it can.
+export function blockReason(id: ItemId, slots: (ItemId | "")[], slot: number): string | null {
+  const it = ITEMS[id];
+  const others = slots.filter((s, i): s is ItemId => i !== slot && !!s);
+  if (others.includes(id)) return "Already in this build";
+  if (it.boots) {
+    const b = others.find((s) => ITEMS[s].boots);
+    if (b) return `Only one pair of boots (has ${ITEMS[b].short})`;
+  }
+  if (it.group) {
+    const g = others.find((s) => ITEMS[s].group === it.group);
+    if (g) return `Can't pair with ${ITEMS[g].short} (both ${GROUP_NAMES[it.group] ?? it.group})`;
+  }
+  return null;
+}
+
+// Short stat line for the picker, e.g. "40 AD · 25% AS · 450 HP".
+export function statLine(it: Item) {
+  const parts: string[] = [];
+  if (it.ad) parts.push(`${it.ad} AD`);
+  if (it.as) parts.push(`${it.as}% AS`);
+  if (it.crit) parts.push(`${it.crit * 100}% crit`);
+  if (it.hp) parts.push(`${it.hp} HP`);
+  if (it.armor) parts.push(`${it.armor} armor`);
+  if (it.mr) parts.push(`${it.mr} MR`);
+  if (it.armorPen) parts.push(`${it.armorPen * 100}% pen`);
+  if (it.lethality) parts.push(`${it.lethality} leth`);
+  if (it.haste) parts.push(`${it.haste} AH`);
+  return parts.join(" · ");
+}
+
+export type Preset = { name: string; items: ItemId[]; desc: string };
 
 export const PRESETS: Preset[] = [
-  { name: "Meta crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "youmuu"] },
-  { name: "Shieldbow crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "shieldbow"] },
-  { name: "HP + spins", items: ["stride", "zerks", "pd", "bloodmail", "cleaver", "hexplate"] },
-  { name: "Sterak's bruiser", items: ["stride", "zerks", "pd", "sterak", "cleaver", "bloodmail"] },
-  { name: "Full HP", items: ["stride", "zerks", "sterak", "cleaver", "bloodmail", "dmp"] },
-  { name: "Youmuu's", items: ["stride", "zerks", "pd", "youmuu", "cleaver", "sterak"] },
-  { name: "Stormrazor crit", items: ["storm", "zerks", "pd", "lord", "ie", "youmuu"] },
-  { name: "Lethality", items: ["stride", "zerks", "youmuu", "profane", "edge", "serylda"] },
-  { name: "Tanky", items: ["stride", "steelcaps", "sterak", "titanic", "thornmail", "nature"] },
+  { name: "Meta crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "youmuu"], desc: "Common crit path: attack speed for extra spins, Reminder for armor pen." },
+  { name: "Shieldbow crit", items: ["stride", "zerks", "pd", "reminder", "dmp", "shieldbow"], desc: "Meta crit with Shieldbow instead of Youmuu's for a safety shield." },
+  { name: "HP + spins", items: ["stride", "zerks", "pd", "bloodmail", "cleaver", "hexplate"], desc: "Stacks bonus health and attack speed to make the most of the new health ratio." },
+  { name: "Sterak's bruiser", items: ["stride", "zerks", "pd", "sterak", "cleaver", "bloodmail"], desc: "Sterak's turns base AD into bonus AD, with health items around it." },
+  { name: "Full HP", items: ["stride", "zerks", "sterak", "cleaver", "bloodmail", "dmp"], desc: "No crit: every slot after boots gives health." },
+  { name: "Youmuu's", items: ["stride", "zerks", "pd", "youmuu", "cleaver", "sterak"], desc: "Youmuu's lethality in a fighter build." },
+  { name: "Stormrazor crit", items: ["storm", "zerks", "pd", "lord", "ie", "youmuu"], desc: "Four crit items: Stormrazor, PD, Lord Dominik's and Infinity Edge." },
+  { name: "Lethality", items: ["stride", "zerks", "youmuu", "profane", "edge", "serylda"], desc: "Flat lethality and armor pen; strongest against low-armor targets." },
+  { name: "Tanky", items: ["stride", "steelcaps", "sterak", "titanic", "thornmail", "nature"], desc: "Armor and magic resist first; damage comes second." },
 ];
 
 // lord: estimated Lord Dominik's bonus vs this target (0-0.15). The wiki gives 0-15% based on the
